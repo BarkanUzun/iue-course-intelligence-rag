@@ -1,0 +1,41 @@
+# Core Dependencies
+python-dotenv==1.0.0
+pydantic==2.5.0
+
+# Web Scraping
+beautifulsoup4==4.12.2
+requests==2.31.0
+playwright==1.40.0
+lxml==4.9.3
+
+# RAG & LLM
+langchain==0.1.0
+langchain-openai==0.0.2
+langchain-community==0.0.10
+openai==1.6.1
+tiktoken==0.5.2
+
+# Vector Stores
+faiss-cpu==1.7.4
+chromadb==0.4.22
+
+# Embeddings
+sentence-transformers==2.2.2
+
+# Data Processing
+pandas==2.1.4
+numpy==1.26.2
+
+# Utilities
+tqdm==4.66.1
+python-dateutil==2.8.2
+
+# Logging
+loguru==0.7.2
+
+# Basic UI
+streamlit==1.29.0
+
+# Testing & Evaluation
+pytest==7.4.3
+pytest-asyncio==0.21.1

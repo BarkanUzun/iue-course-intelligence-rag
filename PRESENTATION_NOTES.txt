@@ -1,0 +1,189 @@
+IUE ENGINEERING FACULTY – RAG-BASED COURSE INTELLIGENCE SYSTEM
+Presentation Notes (Dec 26, 2025)
+
+1) What this project is
+- A Retrieval-Augmented Generation (RAG) system that answers questions about Izmir University of Economics (IUE) Faculty of Engineering course information.
+- It is “grounded”: answers are generated only from official course/curriculum content that the system scraped, cleaned, chunked, and indexed.
+- Departments covered:
+  • Software Engineering
+  • Computer Engineering
+  • Electrical & Electronics Engineering
+  • Industrial Engineering
+- Curriculum years targeted in docs/config: 2020–2024.
+
+2) Why it matters (problem + motivation)
+- Course information exists across many pages and fields (descriptions, objectives, weekly topics, prerequisites, credits).
+- Students/academics often ask questions that require searching and comparing across departments.
+- A RAG system enables natural-language queries and cross-department analysis while reducing hallucinations by forcing the model to cite sources.
+
+3) Data source and ethics
+- Data source: official IUE ECTS/curriculum pages (scraped into JSON).
+- Academic compliance goal:
+  • No fabrication: if data is missing, system must say it is not available.
+  • Traceability: answers should reference retrieved sources.
+
+4) High-level architecture (pipeline)
+PHASE A — Scrape (data/raw)
+- Module: src/scrapers/
+- Input: department curriculum URLs from config/settings.py (DEPARTMENT_URLS)
+- Output: JSON per department (data/raw/<department>/courses_latest.json)
+
+PHASE B — Process (data/processed)
+- Module: src/processing/
+- Steps:
+  1) Text cleaning (remove HTML noise, normalize whitespace, standardize course codes)
+  2) Chunking (split into retrieval-friendly pieces while preserving meaning)
+  3) Attach metadata (department, course code/name, semester, type, ECTS)
+- Output: chunks JSON (e.g., data/processed/chunks_all.json)
+
+PHASE C — Embed + Index (data/vector_store)
+- Module: src/embeddings/ + src/vectorstore/
+- Embeddings:
+  • OpenAI text-embedding-* OR local sentence-transformers
+- Vector stores:
+  • FAISS (fast local) OR ChromaDB (persistent + metadata filtering)
+- Output: vector index files under data/vector_store/
+
+PHASE D — Query (Retrieve → Prompt → Generate)
+- Module: src/rag/pipeline.py
+- Steps:
+  1) Embed the user query
+  2) Similarity search top-K chunks (optionally filtered by department)
+  3) Build a context block listing each chunk with [Source N]
+  4) Send prompt to LLM with strict “context-only” rules
+  5) Return answer + sources + groundedness flag
+
+5) Hallucination prevention (how we keep answers grounded)
+- Prompt rules:
+  • Answer ONLY from provided context
+  • If not present, say “not available in official curriculum data”
+  • Do NOT invent course codes/names
+  • Use citations like [Source 1], [Source 2], …
+- Deterministic generation: temperature set to 0.0 by default.
+- A simple groundedness heuristic is applied (e.g., checks for sources / negative indicators).
+
+6) Main components (what to mention in a presentation)
+- config/settings.py
+  • Departments, URL list, model selection, chunk parameters, vector store path/type
+- src/scrapers/
+  • base_scraper.py: robust request/retry patterns
+  • ects_scraper.py: extracts course fields
+  • main.py: orchestrates per-department scraping
+- src/processing/
+  • text_cleaner.py: normalization/cleanup
+  • chunker.py: chunk strategy (description/objectives/topics)
+  • pipeline.py: end-to-end processor
+- src/embeddings/embedder.py
+  • Embedding abstraction (OpenAI or sentence-transformers)
+- src/vectorstore/
+  • build_db.py: builds the index
+  • vector_store.py: unified search interface
+- src/rag/pipeline.py
+  • retrieval, context building, prompt creation, answer generation
+- src/ui/app.py
+  • Streamlit UI: choose department, ask question, view sources
+- src/main.py
+  • CLI interface: query/dept/cross/topic/count/eval
+
+7) How to run (demo-ready)
+A) If your data + vector DB are already built
+- CLI:
+  • python -m src.main
+- UI (Streamlit):
+  • streamlit run src/ui/app.py
+
+B) If you need to rebuild everything (takes time)
+- python -m src.scrapers.main
+- python -m src.processing.pipeline
+- python -m src.vectorstore.build_db
+
+C) One-shot pipeline runner
+- python run_pipeline.py
+
+8) Suggested 6–8 minute demo script (teacher-friendly)
+1) 30s — Intro
+- “This is a RAG system that answers questions about IUE Engineering courses using only official scraped curriculum data.”
+
+2) 60s — Show architecture
+- Scrape → Process (clean+chunk) → Embed+Index → Retrieve+Generate.
+
+3) 2–3 min — Live queries (show sources)
+- Query 1 (basic): “What is SE420 about?” (or another known course)
+- Query 2 (topic): “Which courses cover machine learning?”
+- Query 3 (cross-dept): “Which departments offer AI-related courses?”
+- Point out:
+  • sources listed
+  • department filter option
+
+4) 60–90s — Hallucination/trap question
+- Ask: “Does Industrial Engineering have a quantum computing course?”
+- Expected behavior: say NO / not available (no fabrication) and show sources (or lack of sources).
+
+5) 30s — Wrap-up
+- “Key value: fast natural-language search + grounded answers + cross-department analysis.”
+
+9) Evaluation (what metrics exist)
+- Retrieval metrics: Precision@K, Recall@K, F1
+- Groundedness score
+- Hallucination rate (trap question behavior)
+- Command: python -m src.main eval
+
+10) Limitations (honest but safe)
+- Scraping depends on correct and stable department URLs and page structure.
+- Groundedness checking is heuristic (not a full factual verifier).
+- If the index is outdated, answers reflect the last scraped data.
+
+11) Your “localhost at school” question (important)
+- If you present on YOUR laptop: yes, it works anywhere. “localhost” does not require internet; it’s your own computer.
+- If your teacher/classmates must open the site from THEIR devices:
+  • “localhost” will NOT work for them.
+  • You must bind the web server to 0.0.0.0 and use your laptop’s IP + an open port.
+  • School networks often block device-to-device connections or unknown ports.
+
+Streamlit sharing attempt (same Wi‑Fi required):
+- streamlit run src/ui/app.py --server.address 0.0.0.0 --server.port 8501
+- Then others try: http://<YOUR_LAPTOP_IP>:8501
+
+If school blocks it:
+- Safest plan: present from your laptop (screen share / projector) and run the UI locally.
+
+(End of notes)
+
+
+POSSIBLE QUESTIONS (Q&A) — what your teacher may ask
+
+Q1) What is RAG in one sentence?
+A) RAG = retrieve relevant documents first, then generate an answer using only that retrieved context.
+
+Q2) Where does your data come from?
+A) Official IUE curriculum/ECTS pages. The scraper saves structured JSON under data/raw/.
+
+Q3) How do you prevent hallucinations / made-up answers?
+A) The prompt forces “context-only” answering, the model must cite [Source N], temperature is 0, and if info is missing it must say “not available”.
+
+Q4) What happens if the user asks something not in the curriculum?
+A) The system should answer NO / “not available in the official curriculum data” instead of guessing.
+
+Q5) What exactly is stored in the vector database?
+A) Embeddings for course text chunks + metadata (department, course code/name, etc.) so we can retrieve by similarity and filter.
+
+Q6) Why do you chunk the text?
+A) Smaller chunks improve retrieval precision and make it easier to cite the exact part of a course (description/objectives/topics).
+
+Q7) Which models do you use?
+A) Embeddings: OpenAI text-embedding-* or local sentence-transformers; LLM: OpenAI model or a local Ollama model (based on config).
+
+Q8) Do you need internet to run the demo?
+A) If you already built the index and you run a local LLM/embeddings, you can run offline. If you use OpenAI for LLM/embeddings, you need internet + an API key.
+
+Q9) How do you evaluate quality?
+A) Retrieval metrics (Precision/Recall/F1), groundedness score, and hallucination rate using test queries (including trap questions).
+
+Q10) What are the main limitations?
+A) Scraper can break if page structure changes; answers are only as good as the scraped dataset; groundedness checking is a heuristic.
+
+Q11) Can this scale to more departments or years?
+A) Yes—add URLs for more curricula, re-scrape, re-process, rebuild the vector index; retrieval and metadata filtering still work.
+
+Q12) Will the website work on the school network?
+A) On my laptop, yes (localhost). Other devices won’t reach my localhost unless I expose it on my laptop IP and the school Wi‑Fi allows it.
